@@ -1,0 +1,63 @@
+name: Deploy CloudWatch Sentinel Lambda
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'lambda/**'
+      - '.github/workflows/deploy-lambda.yml'
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    name: Deploy Lambda to AWS
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Validate Python code
+        run: |
+          python -m py_compile lambda/sentinel_lambda.py
+
+      - name: Package Lambda
+        run: |
+          cd lambda
+          zip -j sentinel_lambda.zip sentinel_lambda.py
+
+      - name: Configure AWS credentials using OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::803817393192:role/GitHubActions-CloudWatchSentinel-Role
+          aws-region: ap-southeast-2
+
+      - name: Deploy Lambda
+        run: |
+          aws lambda update-function-code \
+            --function-name Sentinel-Diagnostics \
+            --zip-file fileb://lambda/sentinel_lambda.zip \
+            --region ap-southeast-2
+
+      - name: Wait for deployment
+        run: |
+          aws lambda wait function-updated \
+            --function-name Sentinel-Diagnostics \
+            --region ap-southeast-2
+
+      - name: Verify deployment
+        run: |
+          aws lambda get-function-configuration \
+            --function-name Sentinel-Diagnostics \
+            --region ap-southeast-2 \
+            --query '[FunctionName,State,LastUpdateStatus,Runtime]' \
+            --output table
