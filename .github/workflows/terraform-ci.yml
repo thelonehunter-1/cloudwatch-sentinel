@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - 'terraform/**'
+      - 'lambda/**'
       - '.github/workflows/terraform-ci.yml'
 
   pull_request:
@@ -13,6 +14,7 @@ on:
       - main
     paths:
       - 'terraform/**'
+      - 'lambda/**'
       - '.github/workflows/terraform-ci.yml'
 
 permissions:
@@ -31,6 +33,17 @@ jobs:
         uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: '1.17.2'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Package Lambda for Terraform validation
+        run: |
+          cd lambda
+          python -m py_compile sentinel_lambda.py
+          zip -j -FS sentinel_lambda.zip sentinel_lambda.py
 
       - name: Check Terraform formatting
         run: terraform fmt -check -recursive
