@@ -1,0 +1,28 @@
+# Terraform working directory
+**/.terraform/
+# Terraform working directory
+**/.terraform/*
+
+# Terraform state files
+*.tfstate
+*.tfstate.*
+*.tfstate.backup
+
+# Terraform plans and crash logs
+*.tfplan
+crash.log
+crash.*.log
+
+# Lambda deployment packages
+*.zip
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+
+# Secrets and local environment files
+.env
+.env.*
+*.pem
+*.key
+credentials
