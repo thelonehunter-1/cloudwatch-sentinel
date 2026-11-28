@@ -11,42 +11,55 @@ The project demonstrates AWS operations, serverless automation, Infrastructure a
 ## Architecture
 
 ```mermaid
-flowchart TD
-    EC2[EC2 Ubuntu Instance]
-    Agent[CloudWatch Agent]
-    CW[Amazon CloudWatch]
-    Alarms[CPU / Memory / Disk Alarms]
-    EB[Amazon EventBridge]
-    Lambda[AWS Lambda Diagnostics]
-    DDB[(Amazon DynamoDB)]
-    SNS[Amazon SNS]
-    Email[Email Notifications]
-    GH[GitHub Repository]
-    Actions[GitHub Actions]
-    OIDC[AWS IAM OIDC Role]
-    S3[(Encrypted S3 Terraform State)]
+flowchart TB
+    subgraph MON["1. Runtime Monitoring & Incident Response"]
+        EC2["Amazon EC2<br/>Ubuntu Instance"]
+        AGENT["CloudWatch Agent"]
+        CW["Amazon CloudWatch"]
+        ALARMS["CloudWatch Alarms<br/>CPU / Memory / Disk"]
+        EB["Amazon EventBridge"]
+        LAMBDA["AWS Lambda<br/>Sentinel-Diagnostics"]
+        DDB[("Amazon DynamoDB<br/>Sentinel-Incidents")]
+        SNS["Amazon SNS<br/>Sentinel-Alerts"]
+        EMAIL["Email Notifications"]
 
-    EC2 --> Agent
-    EC2 -->|CPU metrics| CW
-    Agent -->|Memory and disk metrics| CW
-    CW --> Alarms
-    Alarms -->|Alarm state change| EB
-    EB --> Lambda
-    Lambda -->|Collect diagnostics| EC2
-    Lambda -->|Record incident| DDB
-    Lambda -->|Diagnostic report| SNS
-    Alarms -->|Alarm notifications| SNS
-    SNS --> Email
+        EC2 -->|"CPU metrics"| CW
+        EC2 --> AGENT
+        AGENT -->|"Memory & disk metrics"| CW
+        CW --> ALARMS
+        ALARMS -->|"Alarm state-change events"| EB
+        ALARMS -->|"Direct alarm notifications"| SNS
+        EB -->|"Matching ALARM events"| LAMBDA
+        LAMBDA -->|"Query EC2 instance and status information"| EC2
+        LAMBDA -->|"Record incident & status"| DDB
+        LAMBDA -->|"Publish diagnostic report"| SNS
+        SNS --> EMAIL
+    end
 
-    GH --> Actions
-    Actions -->|Authenticate without static keys| OIDC
-    OIDC -->|Restricted deployment role| Actions
-    Actions -->|Deploy Lambda code| Lambda
-    Actions -->|Terraform formatting and validation| GH
+    subgraph DELIVERY["2. CI/CD & Secure Deployment"]
+        GH["GitHub Repository"]
+        ACTIONS["GitHub Actions"]
+        OIDC["GitHub OIDC Identity"]
+        STS["AWS Security Token Service"]
+        ROLE["Restricted IAM Deployment Role"]
 
-    Terraform[Terraform Configuration] --> S3
+        GH --> ACTIONS
+        ACTIONS -->|"Request OIDC token"| OIDC
+        OIDC -->|"Federated authentication"| STS
+        STS -->|"Assume role credentials"| ROLE
+        ROLE -->|"Authorized code deployment"| LAMBDA
+        ACTIONS -.->|"Terraform fmt & validate only"| GH
+    end
+
+    subgraph IAC["3. Infrastructure as Code"]
+        TF["Terraform Configuration"]
+        S3[("Amazon S3<br/>Encrypted Remote State")]
+        AWS["AWS Infrastructure"]
+
+        TF -.->|"Infrastructure configuration (not applied by CI)"| AWS
+        TF <-->|"State read / write & locking"| S3
+    end
 ```
-
 ### Incident workflow
 
 1. CloudWatch monitors CPU, memory, and disk utilization.
